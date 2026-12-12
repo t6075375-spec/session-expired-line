@@ -1,36 +1,31 @@
-// Your Session Has Expired: The One-Line Version That Hurts — entry program.
-//
-// Writes exactly one line to /output/entry.txt
-// (or $MAKEFUN_OUTPUT_DIR/entry.txt when the grader sets it).
-// The line is 161 characters, inside the gate
-// (1-199 characters, UTF-8, not only white space).
-//
-// The line:
-//   Your session has expired: please log in again, re-enter the 2FA code we just sent to the phone in your other hand, and retype everything you wrote since Tuesday.
-//
-// Why it works: The pain escalates in threes: log in again, the 2FA code on the phone already in your hand, and the killer — retyping everything since Tuesday.
+// Your Session Has Expired: The One-Line Version That Hurts
+// Node 22 program: validates the notice, then writes
+// it to the grader's entry.txt.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const LINE = "Your session has expired: please log in again, re-enter the 2FA code we just sent to the phone in your other hand, and retype everything you wrote since Tuesday.";
-const MAX_CHARS = 199;
+// The pain escalates in threes: log in again, re-enter
+// the 2FA code sent to the phone already in your other
+// hand, and retype everything you wrote since Tuesday.
+const NOTICE =
+  "Your session has expired: please log in again, re-enter the " +
+  "2FA code we just sent to the phone in your other hand, and " +
+  "retype everything you wrote since Tuesday.";
 
-function checkLine(text: string): void {
-  if (text.length < 1 || text.length > MAX_CHARS) {
-    throw new Error(`line must be 1-${MAX_CHARS} characters, got ${text.length}`);
+const LIMIT = 199;
+
+function validate(text: string): void {
+  if (!text.trim()) throw new Error("notice must not be blank");
+  if (text.length > LIMIT) {
+    throw new Error(`notice is ${text.length} chars, limit ${LIMIT}`);
   }
-  if (text.trim().length === 0) {
-    throw new Error("line must not be only white space");
-  }
-  if (text.includes("\n")) {
-    throw new Error("line must be a single line");
-  }
+  if (text.includes("\n")) throw new Error("notice must be one line");
 }
 
-function resolveOutputDir(): string {
-  const fromEnv = process.env.MAKEFUN_OUTPUT_DIR;
-  if (fromEnv !== undefined && fromEnv !== "") return fromEnv;
+function outputDir(): string {
+  const env = process.env.MAKEFUN_OUTPUT_DIR;
+  if (env) return env;
   try {
     mkdirSync("/output", { recursive: true });
     return "/output";
@@ -39,23 +34,17 @@ function resolveOutputDir(): string {
   }
 }
 
-function writeEntry(dir: string): string {
-  mkdirSync(dir, { recursive: true });
-  const target = join(dir, "entry.txt");
-  writeFileSync(target, LINE, "utf8");
-  return target;
-}
-
-function main(): void {
-  checkLine(LINE);
-  const written: string[] = [];
-  const primaryDir = resolveOutputDir();
-  written.push(writeEntry(primaryDir));
-  if (primaryDir !== "/output") {
-    try { written.push(writeEntry("/output")); } catch { /* primary already holds it */ }
+validate(NOTICE);
+const dir = outputDir();
+mkdirSync(dir, { recursive: true });
+writeFileSync(join(dir, "entry.txt"), NOTICE, "utf8");
+if (dir !== "/output") {
+  try {
+    mkdirSync("/output", { recursive: true });
+    writeFileSync("/output/entry.txt", NOTICE, "utf8");
+  } catch {
+    // Primary directory already holds the entry.
   }
-  for (const path of written) console.log(`wrote ${path} (${LINE.length} characters)`);
-  console.log(LINE);
 }
-
-main();
+console.log(NOTICE);
+console.log(`entry.txt holds the notice (${NOTICE.length}/${LIMIT} chars)`);
